@@ -121,6 +121,7 @@ Already done:
 - ["Generate a .torrent" button](https://github.com/Veldra-opensource/veldra-mesh/issues/9) on listings
 - [Startup no longer hangs](https://github.com/Veldra-opensource/veldra-mesh/issues/32) when a download's .torrent file has gone missing
 - [Proof of work for private messages](https://github.com/Veldra-opensource/veldra-mesh/issues/38) left with another Veldra
+- [Plugin updates under control](https://github.com/Veldra-opensource/veldra-mesh/issues/37): manual by default, never automatic for a plugin that reads your data and talks to the internet, and a signed pull list
 
 Ideas under consideration (NAS build, search across peers, per-listing reviews…) are in the board's **Idées** column. Your opinion matters, comment on the issues.
 
