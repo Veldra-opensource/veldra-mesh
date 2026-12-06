@@ -365,4 +365,37 @@ mod tests {
             .collect();
         assert_eq!(texts, ["secret", "reçu"]);
     }
+
+    #[test]
+    fn un_message_prive_refuse_n_est_pas_acquitte() {
+        let (a, _) = service();
+        let (b, addr_b) = service();
+        let bob = Identity::generate();
+        sign_in(&b, &bob, "bob");
+        let to = bob.public_key_hex();
+        let sealed = "00".repeat(veldra_core::seal::OVERHEAD + 8);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let client = reqwest::Client::new();
+
+        // Envoyé par une version sans preuve de travail (0.3.1 et avant) :
+        // refusé, et l'expéditeur ne le croit pas livré.
+        let old = Letter::Direct {
+            to: to.clone(),
+            sealed: sealed.clone(),
+            work: None,
+        };
+        assert!(!rt.block_on(push(&a, &client, addr_b, b.node_hex(), &old)));
+
+        // Avec sa preuve : acquitté, et encore acquitté s'il est renvoyé.
+        let worked = Letter::Direct {
+            work: Some(super::super::Work::make(&to, &sealed, now())),
+            to,
+            sealed,
+        };
+        assert!(rt.block_on(push(&a, &client, addr_b, b.node_hex(), &worked)));
+        assert!(rt.block_on(push(&a, &client, addr_b, b.node_hex(), &worked)));
+    }
 }
