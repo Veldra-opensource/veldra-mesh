@@ -13,6 +13,9 @@
 #   (chemins neutres, compilateur fixé, Cargo.lock imposé) ; le job
 #   « reproductible » recompile le service Linux ailleurs et exige les mêmes
 #   octets avant toute publication ;
+# - les actions sont figées par commit (SHA) et la CLI Tauri par version
+#   exacte : ce job produit les binaires que « publication » signe, une
+#   étiquette déplacée en amont ne doit rien pouvoir y changer ;
 # - la fiche de version (maj-signee.json) n'est signée que dans le job
 #   « publication », lié à l'environnement GitHub « CLE_SIGNATURE_MAJ » : il attend
 #   la validation manuelle du créateur, et lui seul voit le secret
@@ -65,7 +68,7 @@ jobs:
             installer: Windows-ARM64-installateur
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 1
 
@@ -88,17 +91,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
 
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
           targets: ${{ matrix.triple }}
       # aws-lc (chiffrement de russh) demande NASM pour Windows 32 bits.
-      - uses: ilammy/setup-nasm@v1
+      - uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1
         if: matrix.platform == 'windows-x86'
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.triple }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
 
@@ -136,7 +139,7 @@ jobs:
         working-directory: app
         run: |
           node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('src-tauri/tauri.paquets.json'));c.version=process.env.VERSION;fs.writeFileSync('paquets.json',JSON.stringify(c))"
-          npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.bundles }} --config paquets.json $CIBLE
+          npx --yes @tauri-apps/cli@2.13.0 build --bundles ${{ matrix.bundles }} --config paquets.json $CIBLE
 
       - name: Rassembler
         shell: bash
@@ -188,7 +191,7 @@ jobs:
           fi
           ls -l sortie
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: paquets-${{ matrix.platform }}
           path: sortie/*
@@ -200,14 +203,14 @@ jobs:
     needs: paquets
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 1
           path: autre-dossier/veldra
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: paquets-linux-x86_64
           path: officiel
@@ -231,12 +234,12 @@ jobs:
     if: ${{ !startsWith(github.ref, 'refs/tags/v') && inputs.version == '' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: sortie
           merge-multiple: true
       - name: Release brouillon
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: sortie/*
           draft: true
@@ -255,13 +258,13 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 1
           sparse-checkout: |
             outils/github
             crates/veldra-core/signature-maj.pub
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: sortie
           merge-multiple: true
@@ -290,7 +293,7 @@ jobs:
           CLE_SIGNATURE_MAJ: ${{ secrets.CLE_SIGNATURE_MAJ }}
         run: node outils/github/signer-maj.mjs sortie crates/veldra-core/signature-maj.pub
       - name: Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: sortie/*
           draft: false
