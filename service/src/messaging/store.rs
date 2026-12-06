@@ -97,6 +97,16 @@ impl Store {
         Ok(added)
     }
 
+    /// Ce message est-il déjà dans la boîte de `owner` ?
+    pub fn holds(&self, owner: &str, sealed: &[u8]) -> rusqlite::Result<bool> {
+        let hash = sha1_smol::Sha1::from(sealed).digest().to_string();
+        self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM boite WHERE owner = ?1 AND hash = ?2)",
+            params![owner, hash],
+            |r| r.get(0),
+        )
+    }
+
     /// Ramène sous `max` octets une boîte (`owner`) ou l'ensemble (`None`),
     /// en effaçant les plus anciens messages de la boîte la plus lourde.
     fn trim(&self, owner: Option<&str>, max: i64) -> rusqlite::Result<()> {

@@ -241,6 +241,22 @@ impl Messaging {
         }
     }
 
+    /// Message privé déjà gardé ici (renvoyé par un expéditeur qui n'a pas
+    /// eu la réponse la première fois).
+    fn holds(&self, letter: &Letter) -> bool {
+        let Letter::Direct { to, sealed, .. } = letter else {
+            return false;
+        };
+        let Ok(raw) = hex::decode(sealed) else {
+            return false;
+        };
+        self.store
+            .lock()
+            .ok()
+            .and_then(|s| s.holds(to, &raw).ok())
+            .unwrap_or(false)
+    }
+
     fn deposit(&self, owner: &str, sealed: &[u8]) -> bool {
         self.store
             .lock()

@@ -54,9 +54,19 @@ pub fn handle(m: &Messaging, request: &mut Request) -> Option<Reply> {
             let from = crate::quic::provenance(request.remote_addr());
             body::<Envelope>(request)
                 .and_then(|e| m.open_from::<Letter>(&e.sealed).ok_or(()))
-                .map(|letter| {
-                    m.receive_from(letter, Some(&from));
-                    json!({})
+                .and_then(|letter| {
+                    // Un message privé refusé (sans preuve de travail valide,
+                    // quota, destinataire qui n'est pas ici) n'est pas
+                    // acquitté : l'expéditeur le garde et réessaie, au lieu
+                    // de le croire livré et de l'effacer. Un message déjà
+                    // gardé ici est acquitté, sinon il serait renvoyé en boucle.
+                    let direct = matches!(letter, Letter::Direct { .. });
+                    let held = m.holds(&letter);
+                    if m.receive_from(letter, Some(&from)) || !direct || held {
+                        Ok(json!({}))
+                    } else {
+                        Err(())
+                    }
                 })
         }
         (Method::Get, "/v1/attente") => param(query, "noeud")
