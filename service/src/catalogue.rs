@@ -397,6 +397,9 @@ impl Catalogue {
     /// jamais transmis aux pairs.
     pub fn insert(&self, fiche: &Fiche, origin: &str) -> Result<(), String> {
         fiche.verify().map_err(|e| e.to_string())?;
+        if fiche.body.published_at > unix_now() + MAX_FUTURE_SECS {
+            return Err("Fiche datée dans le futur.".into());
+        }
         let b = &fiche.body;
         let id = fiche.id();
         let json = serde_json::to_string(fiche).map_err(|e| e.to_string())?;
@@ -1054,6 +1057,18 @@ pub fn source_key(fiche: &Fiche) -> Option<String> {
 /// Genre des fiches de contenu X (voir `veldra_core::genres`).
 const ADULT_GENRE: &str = "xxx";
 
+/// Avance tolérée sur la date d'une fiche (horloges décalées). Au-delà, la
+/// fiche resterait en tête des plus récentes et ferait effacer les autres
+/// du cache en premier.
+const MAX_FUTURE_SECS: u64 = 24 * 3600;
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 /// Étiquettes qui signalent un contenu pour adultes (filtrage local).
 fn is_adult(tags: &[String]) -> bool {
     const MARKERS: [&str; 5] = ["adulte", "adult", "nsfw", "xxx", "18+"];
@@ -1075,6 +1090,22 @@ fn fts_query(input: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::testdata;
+
+    #[test]
+    fn une_fiche_datee_dans_le_futur_est_refusee() {
+        let c = filled();
+        let (_, sample) = c.since(0, 1).unwrap().remove(0);
+        let id = veldra_core::Identity::generate();
+        let signed_at = |at: u64| {
+            let mut body = sample.body.clone();
+            body.publisher = id.public_key_hex();
+            body.published_at = at;
+            body.sign(&id).unwrap()
+        };
+        assert!(c.insert(&signed_at(unix_now() + 2 * 24 * 3600), "pair").is_err());
+        assert!(c.insert(&signed_at(i64::MAX as u64), "pair").is_err());
+        assert!(c.insert(&signed_at(unix_now() + 60), "pair").is_ok());
+    }
 
     #[test]
     fn reconnait_les_etiquettes_adultes() {
